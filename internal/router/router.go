@@ -64,6 +64,8 @@ func NewRouter() http.Handler {
 
 	// Scooters
 	protected.HandleFunc("/api/scooters", handler.ListScootersHandler).Methods("GET")
+	// Buscar por el código visible en el scooter (arriendo por código)
+	protected.HandleFunc("/api/scooters/code/{code}", handler.GetScooterByCodeHandler).Methods("GET")
 	protected.HandleFunc("/api/scooters/{id}", handler.GetScooterHandler).Methods("GET")
 	// lock/unlock directos ya no existen para usuarios: solo vía viajes
 	// (POST /api/trips, PATCH /api/trips/{id}/end) o comando admin.
