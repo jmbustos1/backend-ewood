@@ -128,7 +128,7 @@ func GetWalletHandler(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, walletResponse{
 		Balance:      wallet.Balance,
-		CanRent:      wallet.CanRent(),
+		CanRent:      wallet.CanRent(getMinBalanceToRent()),
 		Transactions: txs,
 	})
 }

@@ -28,10 +28,10 @@ func (Wallet) TableName() string {
 	return "wallets"
 }
 
-// CanRent retorna true si el usuario puede iniciar un arriendo
-// (saldo no negativo).
-func (w *Wallet) CanRent() bool {
-	return w.Balance >= 0
+// CanRent retorna true si el usuario puede iniciar un arriendo: su saldo
+// alcanza el mínimo exigido (minBalance, ver handler.getMinBalanceToRent).
+func (w *Wallet) CanRent(minBalance float64) bool {
+	return w.Balance >= minBalance
 }
 
 // WalletTransaction representa un movimiento en la wallet.

@@ -30,3 +30,13 @@ func TestCalculateTripCost(t *testing.T) {
 		})
 	}
 }
+
+func TestGetMinBalanceToRent(t *testing.T) {
+	cases := map[string]float64{"": 1000, "0": 0, "500": 500, "2500.5": 2500.5, "-1": 1000, "abc": 1000}
+	for raw, want := range cases {
+		t.Setenv("MIN_BALANCE_TO_RENT", raw)
+		if got := getMinBalanceToRent(); got != want {
+			t.Errorf("MIN_BALANCE_TO_RENT=%q → %v, want %v", raw, got, want)
+		}
+	}
+}

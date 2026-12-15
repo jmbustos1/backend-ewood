@@ -54,6 +54,25 @@ func getPricePerMinute() float64 {
 	return v
 }
 
+// defaultMinBalanceToRent es el saldo mínimo (CLP) para iniciar un viaje si
+// MIN_BALANCE_TO_RENT no está seteada. Coincide con el aviso de saldo bajo
+// de la app (T-0062).
+const defaultMinBalanceToRent = 1000.0
+
+// getMinBalanceToRent lee el saldo mínimo para arrendar desde env. Acepta 0
+// (solo bloquea con deuda); valores inválidos o negativos caen al default.
+func getMinBalanceToRent() float64 {
+	raw := os.Getenv("MIN_BALANCE_TO_RENT")
+	if raw == "" {
+		return defaultMinBalanceToRent
+	}
+	v, err := strconv.ParseFloat(raw, 64)
+	if err != nil || v < 0 {
+		return defaultMinBalanceToRent
+	}
+	return v
+}
+
 // tripCostBreakdown representa el desglose de cobro de un viaje.
 type tripCostBreakdown struct {
 	MinutesCharged int
@@ -206,19 +225,27 @@ func StartTripHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validar saldo de la wallet (no permitir arriendo con deuda)
+	// Validar saldo de la wallet: exige el saldo mínimo (T-0062). El código
+	// "negative_balance" se mantiene porque la app lo usa para llevar al
+	// usuario a la billetera; "reason" distingue deuda de saldo insuficiente.
 	wallet, err := getOrCreateWallet(tx, userID)
 	if err != nil {
 		tx.Rollback()
 		writeError(w, http.StatusInternalServerError, "could_not_load_wallet")
 		return
 	}
-	if !wallet.CanRent() {
+	if minBalance := getMinBalanceToRent(); !wallet.CanRent(minBalance) {
 		tx.Rollback()
+		reason := "insufficient_balance"
+		if wallet.Balance < 0 {
+			reason = "debt"
+		}
 		writeJSON(w, http.StatusPaymentRequired, map[string]any{
-			"error":   "negative_balance",
-			"balance": wallet.Balance,
-			"message": "Saldo insuficiente. Recarga tu billetera para continuar.",
+			"error":       "negative_balance",
+			"reason":      reason,
+			"balance":     wallet.Balance,
+			"min_balance": minBalance,
+			"message":     fmt.Sprintf("Saldo insuficiente. Necesitas al menos $%.0f para arrendar. Recarga tu billetera para continuar.", minBalance),
 		})
 		return
 	}
@@ -443,7 +470,7 @@ func EndTripHandler(w http.ResponseWriter, r *http.Request) {
 		"cost":               costBreakdown.Total, // total con IVA (compatibilidad)
 		"total":              costBreakdown.Total,
 		"balance_after":      wallet.Balance,
-		"can_rent":           wallet.CanRent(),
+		"can_rent":           wallet.CanRent(getMinBalanceToRent()),
 		"lock_sent":          lockSent,
 	}
 

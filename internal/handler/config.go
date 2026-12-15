@@ -19,6 +19,9 @@ func ConfigHandler(w http.ResponseWriter, r *http.Request) {
 			"tax_rate":             ivaRate,
 			"currency":             "CLP",
 		},
+		"wallet": map[string]interface{}{
+			"min_balance_to_rent_clp": getMinBalanceToRent(),
+		},
 		"app": map[string]interface{}{
 			"min_supported_version": "1.0.0",
 		},
