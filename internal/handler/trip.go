@@ -23,6 +23,10 @@ import (
 
 type startTripRequest struct {
 	ScooterID uint `json:"scooter_id"`
+	// ScooterCode: código que el usuario escribió ("5", "005", "EWOOD-005").
+	// Si viene, debe corresponder al scooter. Opcional solo por compatibilidad
+	// con versiones de la app anteriores a la 1.0.4 (27), que no lo envían.
+	ScooterCode string `json:"scooter_code,omitempty"`
 }
 
 type endTripRequest struct {
@@ -196,6 +200,12 @@ func StartTripHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// ── Validaciones de negocio (rechazo inmediato, sin TCP) ─────────────
+
+	if req.ScooterCode != "" && !matchScooterCode(req.ScooterCode, scooter.Code) {
+		tx.Rollback()
+		writeError(w, http.StatusBadRequest, "invalid_scooter_code")
+		return
+	}
 
 	if !scooter.IsAvailable() {
 		tx.Rollback()
