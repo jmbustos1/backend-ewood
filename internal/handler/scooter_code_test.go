@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"ewood-backend/internal/models"
@@ -46,5 +48,28 @@ func TestFindScooterByCode(t *testing.T) {
 	}
 	if s := findScooterByCode(fleet, "77"); s != nil {
 		t.Errorf("\"77\" → %v, want nil", s)
+	}
+}
+
+func TestValidateStartCode(t *testing.T) {
+	tests := []struct {
+		typed    string
+		wantOK   bool
+		wantBody string
+	}{
+		{"5", true, ""},
+		{"005", true, ""},
+		{"EWOOD-005", true, ""},
+		{"", false, "scooter_code_required"},
+		{"   ", false, "scooter_code_required"},
+		{"4", false, "invalid_scooter_code"},
+		{"hola", false, "invalid_scooter_code"},
+	}
+	for _, tt := range tests {
+		w := httptest.NewRecorder()
+		ok := validateStartCode(w, tt.typed, "EWOOD-005")
+		if ok != tt.wantOK || (!ok && (w.Code != 400 || !strings.Contains(w.Body.String(), tt.wantBody))) {
+			t.Errorf("validateStartCode(%q) = %v, %d %s", tt.typed, ok, w.Code, w.Body.String())
+		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -24,8 +25,9 @@ import (
 type startTripRequest struct {
 	ScooterID uint `json:"scooter_id"`
 	// ScooterCode: código que el usuario escribió ("5", "005", "EWOOD-005").
-	// Si viene, debe corresponder al scooter. Opcional solo por compatibilidad
-	// con versiones de la app anteriores a la 1.0.4 (27), que no lo envían.
+	// Obligatorio en cualquier flujo: debe corresponder al scooter. Las
+	// versiones de la app anteriores a la 1.0.4 (27) no lo envían y ya no
+	// pueden iniciar viajes.
 	ScooterCode string `json:"scooter_code,omitempty"`
 }
 
@@ -165,6 +167,23 @@ func sendScooterCommandWithResult(scooterID uint, command string) (CommandOutcom
 	return manager.SendCommandAndWait(scooterID, msgJSON, "", requestID, 25*time.Second)
 }
 
+// validateStartCode exige que el código escrito por el usuario corresponda
+// al scooter. Escribe la respuesta de error y retorna false si no es válido.
+func validateStartCode(w http.ResponseWriter, typed, scooterCode string) bool {
+	if strings.TrimSpace(typed) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":   "scooter_code_required",
+			"message": "Actualiza la app para arrendar: ahora se pide el código del scooter.",
+		})
+		return false
+	}
+	if !matchScooterCode(typed, scooterCode) {
+		writeError(w, http.StatusBadRequest, "invalid_scooter_code")
+		return false
+	}
+	return true
+}
+
 // ─── Handlers ─────────────────────────────────────────────────────────────────
 
 func StartTripHandler(w http.ResponseWriter, r *http.Request) {
@@ -201,9 +220,8 @@ func StartTripHandler(w http.ResponseWriter, r *http.Request) {
 
 	// ── Validaciones de negocio (rechazo inmediato, sin TCP) ─────────────
 
-	if req.ScooterCode != "" && !matchScooterCode(req.ScooterCode, scooter.Code) {
+	if !validateStartCode(w, req.ScooterCode, scooter.Code) {
 		tx.Rollback()
-		writeError(w, http.StatusBadRequest, "invalid_scooter_code")
 		return
 	}
 
