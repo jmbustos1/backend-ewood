@@ -50,6 +50,15 @@ type Scooter struct {
 	LastDiagAt           *time.Time     `json:"-"`
 	CreatedAt            time.Time      `json:"created_at"`
 	UpdatedAt            time.Time      `json:"updated_at"`
+	// Último viaje terminado y respuesta a "¿Volverá a usar el scooter?"
+	// (T-0074), para el triage de operaciones. No se exponen en la API de
+	// usuarios. Ver models/reuse.go.
+	LastTripID      *uint      `json:"-"`
+	LastTripUserID  *uint      `json:"-"`
+	LastTripEndedAt *time.Time `gorm:"type:timestamptz" json:"-"`
+	ReuseIntent     *string    `gorm:"size:16" json:"-"`
+	ReuseDeadlineAt *time.Time `gorm:"type:timestamptz" json:"-"`
+
 	DeletedAt            gorm.DeletedAt `gorm:"index" json:"deleted_at,omitempty"`
 
 	// Relaciones

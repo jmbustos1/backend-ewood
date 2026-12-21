@@ -445,6 +445,13 @@ func EndTripHandler(w http.ResponseWriter, r *http.Request) {
 		"current_user_id": nil,
 		"current_trip_id": nil,
 		"trip_started_at": nil,
+		// Triage (T-0074): este pasa a ser el último viaje del scooter, sin
+		// respuesta hasta que el usuario conteste la pregunta del resumen.
+		"last_trip_id":       trip.ID,
+		"last_trip_user_id":  userID,
+		"last_trip_ended_at": now,
+		"reuse_intent":       nil,
+		"reuse_deadline_at":  nil,
 	}
 
 	// Si el scooter no tiene fix GPS, usar la posición del teléfono: el usuario

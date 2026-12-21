@@ -32,6 +32,9 @@ type Trip struct {
 	MaxSpeedKmh     *float64      `gorm:"type:decimal(5,2)" json:"max_speed_kmh,omitempty"`
 	Status         TripStatus     `gorm:"type:varchar(20);not null;default:'active';index" json:"status"`
 	CostAmount     *float64       `gorm:"type:decimal(10,2)" json:"cost_amount,omitempty"`
+	// Respuesta a "¿Volverá a usar el scooter?" (models/reuse.go); nil = sin respuesta
+	ReuseIntent   *string    `gorm:"size:16" json:"reuse_intent,omitempty"`
+	ReuseIntentAt *time.Time `gorm:"type:timestamptz" json:"reuse_intent_at,omitempty"`
 	CreatedAt      time.Time      `json:"created_at"`
 	UpdatedAt      time.Time      `json:"updated_at"`
 	DeletedAt      gorm.DeletedAt `gorm:"index" json:"deleted_at,omitempty"`

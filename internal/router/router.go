@@ -45,6 +45,8 @@ func NewRouter() http.Handler {
 	r.HandleFunc("/api/admin/scooters", handler.CreateScooterHandler).Methods("POST")
 	// Comandos de emergencia a un scooter (X-Admin-Key = ADMIN_COMMAND_KEY)
 	r.HandleFunc("/api/admin/scooters/{id}/command", handler.AdminScooterCommandHandler).Methods("POST")
+	// Triage de operaciones: scooters detenidos según la respuesta del último viaje
+	r.HandleFunc("/api/admin/triage", handler.TriageHandler).Methods("GET")
 
 	// Webhook MercadoPago (público — MP llama desde sus servidores sin JWT).
 	// Seguridad: el handler verifica el pago contra la API de MP con nuestro
@@ -76,6 +78,8 @@ func NewRouter() http.Handler {
 	protected.HandleFunc("/api/trips/active", handler.GetActiveTripHandler).Methods("GET")
 	protected.HandleFunc("/api/trips/{id}", handler.GetTripHandler).Methods("GET")
 	protected.HandleFunc("/api/trips/{id}/end", handler.EndTripHandler).Methods("PATCH")
+	// Respuesta a "¿Volverá a usar el scooter?" al terminar el viaje (T-0074)
+	protected.HandleFunc("/api/trips/{id}/reuse-intent", handler.SetReuseIntentHandler).Methods("PATCH")
 
 	// Billetera (saldo prepago)
 	protected.HandleFunc("/api/wallet", handler.GetWalletHandler).Methods("GET")
