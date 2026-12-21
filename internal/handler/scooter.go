@@ -36,11 +36,6 @@ func ProcessLocationUpdate(scooterID uint, req UpdateScooterLocationRequest) err
 		return fmt.Errorf("invalid coordinates")
 	}
 
-	// Validar batería
-	if req.BatteryLevel < 0 || req.BatteryLevel > 100 {
-		return fmt.Errorf("invalid battery level (0-100)")
-	}
-
 	// Obtener scooter de la base de datos
 	var scooter models.Scooter
 	if err := postgres.GDB.First(&scooter, scooterID).Error; err != nil {
@@ -49,6 +44,10 @@ func ProcessLocationUpdate(scooterID uint, req UpdateScooterLocationRequest) err
 		}
 		return fmt.Errorf("database error: %w", err)
 	}
+
+	// Batería fuera de rango: no se descarta el mensaje (antes se perdía todo:
+	// posición, candado y diagnóstico). Ver resolveBattery.
+	req.BatteryLevel = resolveBattery(scooterID, req.BatteryLevel, scooter.BatteryLevel)
 
 	// Actualizar ubicación (conserva la última posición real si llega 0,0)
 	// Fix imposible (salto de km en segundos): se descarta como posición y no
@@ -191,8 +190,6 @@ func UpdateScooterLocationHandler(w http.ResponseWriter, r *http.Request) {
 		switch err.Error() {
 		case "invalid coordinates":
 			http.Error(w, "Invalid coordinates", http.StatusBadRequest)
-		case "invalid battery level (0-100)":
-			http.Error(w, "Invalid battery level (0-100)", http.StatusBadRequest)
 		case "scooter not found":
 			http.Error(w, "Scooter not found", http.StatusNotFound)
 		default:
@@ -270,3 +267,52 @@ func checkFix(scooterID uint, lat, lng float64, now time.Time) (accepted, confir
 	t.suspect = &cur
 	return false, false
 }
+
+// ── Batería fuera de rango ──────────────────────────────────────────────────
+
+// El firmware envía el byte de SoC del BMS tal cual (0-255). Un BMS recién
+// cargado puede reportar algo sobre 100; valores mayores son lecturas malas.
+const (
+	batteryMax        = 100
+	batteryClampLimit = 110 // 101..110 se guarda como 100
+)
+
+// normalizeBattery retorna el nivel a guardar y si la lectura venía fuera de
+// rango. 101..110 → 100. Negativo o sobre 110 → se conserva el valor previo.
+func normalizeBattery(raw, previous int) (level int, anomalous bool) {
+	switch {
+	case raw >= 0 && raw <= batteryMax:
+		return raw, false
+	case raw > batteryMax && raw <= batteryClampLimit:
+		return batteryMax, true
+	default:
+		return previous, true
+	}
+}
+
+var (
+	batteryAnomalyMu sync.Mutex
+	batteryAnomalies = map[uint]int{} // scooter → último valor fuera de rango avisado
+)
+
+// resolveBattery normaliza la batería y deja un warning en el log cuando un
+// scooter empieza a reportar fuera de rango, cuando ese valor cambia y cuando
+// vuelve a la normalidad (no en cada mensaje: llegan cada ~6 s).
+func resolveBattery(scooterID uint, raw, previous int) int {
+	level, anomalous := normalizeBattery(raw, previous)
+
+	batteryAnomalyMu.Lock()
+	last, warned := batteryAnomalies[scooterID]
+	switch {
+	case anomalous && (!warned || last != raw):
+		batteryAnomalies[scooterID] = raw
+		log.Printf("⚠️  Scooter %d: batería fuera de rango (recibido %d), se guarda %d%%", scooterID, raw, level)
+	case !anomalous && warned:
+		delete(batteryAnomalies, scooterID)
+		log.Printf("⚠️  Scooter %d: batería volvió a rango normal (%d%%), antes reportaba %d", scooterID, raw, last)
+	}
+	batteryAnomalyMu.Unlock()
+
+	return level
+}
+
