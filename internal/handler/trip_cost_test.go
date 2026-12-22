@@ -40,3 +40,13 @@ func TestGetMinBalanceToRent(t *testing.T) {
 		}
 	}
 }
+
+func TestGetSupportWhatsApp(t *testing.T) {
+	cases := map[string]string{"": "", "+56 9 6407 6222": "56964076222", "56964076222": "56964076222", "abc": "", "123": ""}
+	for raw, want := range cases {
+		t.Setenv("SUPPORT_WHATSAPP", raw)
+		if got := getSupportWhatsApp(); got != want {
+			t.Errorf("SUPPORT_WHATSAPP=%q → %q, want %q", raw, got, want)
+		}
+	}
+}
